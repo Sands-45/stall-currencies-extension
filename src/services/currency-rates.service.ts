@@ -1,12 +1,8 @@
-import {
-  BASE_RATES_ENDPOINT,
-  FALLBACK_RATES_ENDPOINT,
-  FLAG_COUNTRT_BY_CORRENCY,
-  RATES_TTL,
-} from "@/constants/default";
+import { session } from "@use-stall/host";
+import { FLAG_COUNTRT_BY_CORRENCY } from "@/constants/default";
 import flags from "@/assets/flags.json";
 import { useRatesStore } from "@/store/rates-store";
-import type { CurrencyRateItem, UsdRatesResponse } from "@/types/index";
+import type { CurrencyRateItem } from "@/types/index";
 import { normalize_currency_code } from "@/utils";
 
 const get_currency_name = (currency: string): string => {
@@ -44,102 +40,39 @@ const get_currency_flag = (currency: string): string => {
   );
 };
 
-const normalize_rates = (
-  payload: Partial<UsdRatesResponse>,
-  base_currency: string,
-): CurrencyRateItem[] => {
-  const rates_record = payload.rates ?? {};
-  const updated_at = payload.time_last_update_utc
-    ? payload.time_last_update_utc
-    : payload.date
-      ? `${payload.date}T00:00:00.000Z`
-      : new Date().toISOString();
+export const org_currency = (): string =>
+  normalize_currency_code(session.currency());
 
-  const items: CurrencyRateItem[] = Object.entries(rates_record).map(
-    ([currency_code, rate]) => {
-      const currency = currency_code.toUpperCase();
-      return {
-        id: currency,
-        currency,
-        currency_name: get_currency_name(currency),
-        symbol: get_currency_symbol(currency),
-        rate,
-        flag: get_currency_flag(currency),
-        updated_at,
-      };
-    },
-  );
-
-  const normalized_base = base_currency.toUpperCase();
-  const has_base = items.some((item) => item.currency === normalized_base);
-  if (!has_base) {
-    items.push({
-      id: normalized_base,
-      currency: normalized_base,
-      currency_name: get_currency_name(normalized_base),
-      symbol: get_currency_symbol(normalized_base),
-      rate: 1,
-      flag: get_currency_flag(normalized_base),
-      updated_at,
-    });
+export const org_rates = (): Record<string, number> => {
+  const rates: Record<string, number> = { [org_currency()]: 1 };
+  for (const [code, rate] of Object.entries(session.rates() ?? {})) {
+    if (!Number.isFinite(rate) || rate <= 0) continue;
+    rates[normalize_currency_code(code)] = rate;
   }
-
-  return items.sort((a, b) => a.currency.localeCompare(b.currency));
+  return rates;
 };
 
-export const fetch_currency_rates_service = async (
-  base_currency = "USD",
-  force_refresh = false,
-): Promise<CurrencyRateItem[]> => {
-  const normalized_base = normalize_currency_code(base_currency);
+export const get_rates = (base_currency = org_currency()): CurrencyRateItem[] => {
+  const rates = org_rates();
+  const base = normalize_currency_code(base_currency);
+  const base_rate = rates[base] ?? 1;
 
-  useRatesStore.getState().clear_expired_cache();
-
-  const cache_entry = useRatesStore.getState().rates_cache[normalized_base];
-  if (!force_refresh && cache_entry && cache_entry.expires_at > Date.now()) {
-    return cache_entry.data;
-  }
-
-  const response = await fetch(
-    `${BASE_RATES_ENDPOINT}?base=${encodeURIComponent(normalized_base)}`,
-  );
-  const frankfurter_payload = response.ok
-    ? ((await response.json()) as Partial<UsdRatesResponse>)
-    : undefined;
-
-  const frankfurter_count = Object.keys(frankfurter_payload?.rates ?? {}).length;
-  let payload = frankfurter_payload;
-
-  // Frankfurter has a smaller supported currency set; fallback keeps the full list.
-  if (!payload || frankfurter_count < 80) {
-    const fallback_response = await fetch(
-      `${FALLBACK_RATES_ENDPOINT}/${encodeURIComponent(normalized_base)}`,
-    );
-    if (!fallback_response.ok) {
-      if (!payload) {
-        throw new Error(`Rates request failed with status ${response.status}`);
-      }
-    } else {
-      const fallback_payload =
-        (await fallback_response.json()) as Partial<UsdRatesResponse>;
-      if (fallback_payload.rates && Object.keys(fallback_payload.rates).length > 0) {
-        payload = fallback_payload;
-      }
-    }
-  }
-
-  if (!payload?.rates || Object.keys(payload.rates).length === 0) {
-    throw new Error("Rates API returned an empty response");
-  }
-
-  const data = normalize_rates(payload, normalized_base);
-  useRatesStore.getState().set_rates_cache(normalized_base, data, RATES_TTL);
-
-  return data;
+  return Object.entries(rates)
+    .map(([currency, rate]) => ({
+      id: currency,
+      currency,
+      currency_name: get_currency_name(currency),
+      symbol: get_currency_symbol(currency),
+      rate: rate / base_rate,
+      flag: get_currency_flag(currency),
+    }))
+    .sort((a, b) => a.currency.localeCompare(b.currency));
 };
 
-export const fetch_usd_currency_rates_service = async (
-  force_refresh = false,
-): Promise<CurrencyRateItem[]> => {
-  return fetch_currency_rates_service("USD", force_refresh);
+export const current_base = (): string =>
+  useRatesStore.getState().base_currency || org_currency();
+
+export const other_currency = (base: string): string => {
+  const codes = Object.keys(org_rates()).filter((code) => code !== base);
+  return codes.find((code) => code === "USD") ?? codes[0] ?? base;
 };

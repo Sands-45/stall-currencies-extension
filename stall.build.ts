@@ -1,5 +1,5 @@
 import { $ } from "bun";
-import { mkdirSync, readFileSync, writeFileSync } from "fs";
+import { readFileSync, writeFileSync, mkdirSync } from "fs";
 
 export interface BuildOptions {
   entry: string;
@@ -20,125 +20,121 @@ const external_modules = [
   "react/jsx-runtime",
   "react/jsx-dev-runtime",
   "sonner",
-  "dexie-react-hooks",
   "framer-motion",
+  "@use-stall/host",
   "@use-stall/icons",
   "@use-stall/ui",
   "@use-stall/types",
-  "@use-stall/core",
   "react-router-dom",
   "zustand",
   "zustand/middleware",
 ];
 
-const default_shared_modules: SharedModule[] = external_modules.map(
-  (module_name) => ({
-    name: module_name,
-    globalPath: `window.__STALL_SHARED_MODULES__["${module_name}"]`,
-  }),
-);
+const DEFAULT_SHARED_MODULES: SharedModule[] = (() =>
+  external_modules.map((module) => ({
+    name: module,
+    globalPath: `window.__STALL_SHARED_MODULES__["${module}"]`,
+  })))();
 
-const fix_as_syntax = (named: string): string =>
-  named.replace(/\s+as\s+/g, ":");
+const fixAs = (named: string): string => named.replace(/\s+as\s+/g, ":");
 
 interface ReplacementRule {
   pattern: RegExp;
   replacement: string | ((...args: string[]) => string);
 }
 
-const generate_replacements = (module: SharedModule): ReplacementRule[] => {
-  const module_name = module.name;
-  const global_path = module.globalPath;
-  const module_path = `"${module_name}"`;
-  const module_path_no_space = `from"${module_name}"`;
+const generateReplacements = (module: SharedModule): ReplacementRule[] => {
+  const moduleName = module.name;
+  const globalPath = module.globalPath;
+  const modulePath = `"${moduleName}"`;
+  const modulePathNoSpace = `from"${moduleName}"`;
 
   return [
     {
-      pattern: new RegExp(`import\\*as ([\\w$]+) from${module_path}`, "g"),
-      replacement: `const $1=${global_path}`,
+      pattern: new RegExp(`import\\*as ([\\w$]+) from${modulePath}`, "g"),
+      replacement: `const $1=${globalPath}`,
     },
     {
-      pattern: new RegExp(`import\\*as ([\\w$]+)${module_path_no_space}`, "g"),
-      replacement: `const $1=${global_path}`,
-    },
-    {
-      pattern: new RegExp(
-        `import ([\\w$]+),\\{([^}]+)\\} from${module_path}`,
-        "g",
-      ),
-      replacement: (_match: string, def: string, named: string): string =>
-        `const ${def}=${global_path};const{${fix_as_syntax(named)}}=${global_path}`,
+      pattern: new RegExp(`import\\*as ([\\w$]+)${modulePathNoSpace}`, "g"),
+      replacement: `const $1=${globalPath}`,
     },
     {
       pattern: new RegExp(
-        `import ([\\w$]+),\\{([^}]+)\\}${module_path_no_space}`,
+        `import ([\\w$]+),\\{([^}]+)\\} from${modulePath}`,
         "g",
       ),
       replacement: (_match: string, def: string, named: string): string =>
-        `const ${def}=${global_path};const{${fix_as_syntax(named)}}=${global_path}`,
+        `const ${def}=${globalPath};const{${fixAs(named)}}=${globalPath}`,
     },
     {
-      pattern: new RegExp(`import ([\\w$]+) from${module_path}`, "g"),
-      replacement: `const $1=${global_path}`,
+      pattern: new RegExp(
+        `import ([\\w$]+),\\{([^}]+)\\}${modulePathNoSpace}`,
+        "g",
+      ),
+      replacement: (_match: string, def: string, named: string): string =>
+        `const ${def}=${globalPath};const{${fixAs(named)}}=${globalPath}`,
     },
     {
-      pattern: new RegExp(`import ([\\w$]+)${module_path_no_space}`, "g"),
-      replacement: `const $1=${global_path}`,
+      pattern: new RegExp(`import ([\\w$]+) from${modulePath}`, "g"),
+      replacement: `const $1=${globalPath}`,
     },
     {
-      pattern: new RegExp(`import\\{([^}]+)\\} from${module_path}`, "g"),
+      pattern: new RegExp(`import ([\\w$]+)${modulePathNoSpace}`, "g"),
+      replacement: `const $1=${globalPath}`,
+    },
+    {
+      pattern: new RegExp(`import\\{([^}]+)\\} from${modulePath}`, "g"),
       replacement: (_match: string, named: string): string =>
-        `const{${fix_as_syntax(named)}}=${global_path}`,
+        `const{${fixAs(named)}}=${globalPath}`,
     },
     {
-      pattern: new RegExp(`import\\{([^}]+)\\}${module_path_no_space}`, "g"),
+      pattern: new RegExp(`import\\{([^}]+)\\}${modulePathNoSpace}`, "g"),
       replacement: (_match: string, named: string): string =>
-        `const{${fix_as_syntax(named)}}=${global_path}`,
+        `const{${fixAs(named)}}=${globalPath}`,
     },
   ];
 };
 
-const post_process_code = (
+const postProcessCode = (
   code: string,
-  shared_modules: SharedModule[] = default_shared_modules,
+  sharedModules: SharedModule[] = DEFAULT_SHARED_MODULES,
 ): string => {
-  let processed_code = code;
+  let processedCode = code;
 
-  for (const shared_module of shared_modules) {
-    const replacements = generate_replacements(shared_module);
+  for (const module of sharedModules) {
+    const replacements = generateReplacements(module);
     for (const rule of replacements) {
-      processed_code = processed_code.replace(
+      processedCode = processedCode.replace(
         rule.pattern,
-        rule.replacement as never,
+        rule.replacement as any,
       );
     }
   }
 
-  return processed_code;
+  return processedCode;
 };
 
 export const rebuild = async (
   options: BuildOptions,
-  shared_modules: SharedModule[] = default_shared_modules,
+  sharedModules: SharedModule[] = DEFAULT_SHARED_MODULES,
 ): Promise<void> => {
   try {
     const { entry, output, tempOutput, dist, externalModules = [] } = options;
 
     mkdirSync(dist, { recursive: true });
+    const externalArgs = externalModules.flatMap((m) => ["--external", m]);
 
-    const external_args = externalModules.flatMap((mod) => ["--external", mod]);
-
-    await $`bun build --minify --format=esm ${external_args} ${entry} --outfile ${tempOutput}`.quiet();
-
+    await $`bun build --minify --format=esm ${externalArgs} ${entry} --outfile ${tempOutput}`.quiet();
     let code = readFileSync(tempOutput, "utf-8");
-    code = post_process_code(code, shared_modules);
+    code = postProcessCode(code, sharedModules);
 
-    const wrapped_code = `if(!window.__STALL_SHARED_MODULES__)throw new Error("Shared modules not available");${code}`;
-    writeFileSync(output, wrapped_code);
+    const finalCode = `if(!window.__STALL_SHARED_MODULES__)throw new Error("Shared modules not available");${code}`;
+    writeFileSync(output, finalCode);
 
-    console.log(`[✓] Built at ${new Date().toLocaleTimeString()}`);
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Build failed";
+    const date = new Date().toLocaleTimeString();
+    console.log(`[✓] Built at ${date}`);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Build failed";
     console.error(`[x] Build error: ${message}`);
   }
 };

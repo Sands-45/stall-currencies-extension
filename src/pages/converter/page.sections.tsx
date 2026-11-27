@@ -22,23 +22,3 @@ export const ConverterIntroSection = ({
     </div>
   );
 };
-
-interface CenteredCardMessageProps {
-  children: React.ReactNode;
-  tone?: "muted" | "destructive";
-}
-
-export const CenteredCardMessage = ({
-  children,
-  tone = "muted",
-}: CenteredCardMessageProps) => {
-  const tone_class =
-    tone === "destructive" ? "text-sm text-destructive" : "text-sm text-muted-foreground";
-
-  return (
-    <div className="w-full h-65 center-flex">
-      <p className={tone_class}>{children}</p>
-    </div>
-  );
-};
-

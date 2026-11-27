@@ -1,30 +1,30 @@
 import chokidar from "chokidar";
-import { getDefaultBuildOptions, rebuild } from "./stall.build";
+import { rebuild, getDefaultBuildOptions } from "./stall.build";
 
-const PORT = 5155;
+const PORT = 5160;
 
-const build_options = getDefaultBuildOptions();
-const is_production = process.argv.includes("--production");
+const buildOptions = getDefaultBuildOptions();
+const isProduction = process.argv.includes("--production");
 
-await rebuild(build_options);
+await rebuild(buildOptions);
 
-if (!is_production) {
+if (!isProduction) {
   chokidar
     .watch("src", { ignoreInitial: true })
-    .on("all", () => rebuild(build_options));
+    .on("all", () => rebuild(buildOptions));
 
   console.log(
-    `Serving: http://localhost:${PORT}/${build_options.dist}/${build_options.output.split("/").pop()}`,
+    `Serving: http://localhost:${PORT}/${buildOptions.dist}/${buildOptions.output.split("/").pop()}`,
   );
 
   Bun.serve({
     port: PORT,
     fetch(req) {
-      const filename = build_options.output.split("/").pop() as string;
-      const pathname = `/${build_options.dist}/${filename}`;
+      const filename = buildOptions.output.split("/").pop()!;
+      const pathname = `/${buildOptions.dist}/${filename}`;
 
       if (new URL(req.url).pathname === pathname) {
-        return new Response(Bun.file(build_options.output), {
+        return new Response(Bun.file(buildOptions.output), {
           headers: {
             "Content-Type": "application/javascript",
             "Access-Control-Allow-Origin": "*",

@@ -1,17 +1,25 @@
 {
-  "$schema": "https://extensions.stallpos.com/schema/v1/schema.json",
+  "$schema": "https://extensions.stallpos.com/schema/v2/schema.json",
   "id": "currencies",
   "name": "Currencies",
-  "description": "Live currency rates and conversion tools for Stall Flex",
-  "keywords": ["rates", "exchange", "currency", "converter"],
+  "description": "Organisation currency rates and conversion tools for Stall Flex",
+  "keywords": [
+    "rates",
+    "exchange",
+    "currency",
+    "converter"
+  ],
   "icon": "/assets/icon.png",
-  "version": "0.0.6",
-  "authors": ["Stall"],
+  "version": "0.0.7",
+  "authors": [
+    "Stall"
+  ],
   "repo": "https://github.com/Sands-45/stall-currency-converter",
   "homepage": "https://github.com/Sands-45/stall-currency-converter",
   "entrypoint": {
     "id": "usd-rates",
     "type": "lookup"
   },
-  "offline_ready": false
+  "scopes": [],
+  "offline_ready": true
 }

@@ -1,20 +1,20 @@
 import React from "react";
 import type { RuntimeProps } from "@use-stall/types";
-import { Badge, Button, Card, FancyButton, Input } from "@use-stall/ui";
+import { Button, Card, FancyButton, Input } from "@use-stall/ui";
 import { StArrowBack } from "@use-stall/icons";
 import { useNavigate } from "react-router-dom";
-import { FLAG_COUNTRT_BY_CORRENCY } from "@/constants/default";
+import { org_currency, org_rates } from "@/services/currency-rates.service";
 import useRatesSelector from "@/store/rates-store";
 import { normalize_currency_code } from "@/utils";
 import { toast } from "sonner";
 
-const ALL_CURRENCIES = Object.keys(FLAG_COUNTRT_BY_CORRENCY).sort((a, b) =>
-  a.localeCompare(b),
-);
-
 const SettingsPage = (_props: RuntimeProps) => {
   const navigate = useNavigate();
-  const base_currency = useRatesSelector.use.base_currency();
+  const base_currency = useRatesSelector.use.base_currency() || org_currency();
+  const currencies = React.useMemo(
+    () => Object.keys(org_rates()).sort((a, b) => a.localeCompare(b)),
+    [],
+  );
   const set_base_currency = useRatesSelector.use.set_base_currency();
 
   const [input_value, set_input_value] = React.useState(base_currency);
@@ -31,15 +31,15 @@ const SettingsPage = (_props: RuntimeProps) => {
       return;
     }
 
-    if (!ALL_CURRENCIES.includes(normalized)) {
+    if (!currencies.includes(normalized)) {
       toast.warning(
-        "Unsupported currency code. Use a valid ISO code like USD, EUR, ZAR.",
+        `No rate configured for ${normalized}. Use one of: ${currencies.join(", ")}.`,
       );
       return;
     }
 
     set_base_currency(normalized);
-  }, [input_value, set_base_currency]);
+  }, [currencies, input_value, set_base_currency]);
 
   return (
     <div className="h-full w-full overflow-y-auto p-5">
@@ -69,7 +69,7 @@ const SettingsPage = (_props: RuntimeProps) => {
           <div className="space-y-1">
             <p className="text-lg font-medium">Base currency</p>
             <p className="text-sm text-muted-foreground">
-              Rates and trends are fetched using this base. Cache TTL is 1 hour.
+              Organisation rates are shown relative to this base.
             </p>
           </div>
 
@@ -82,7 +82,7 @@ const SettingsPage = (_props: RuntimeProps) => {
               className="bg-main-background"
             />
             <datalist id="currency-options">
-              {ALL_CURRENCIES.map((currency) => (
+              {currencies.map((currency) => (
                 <option key={currency} value={currency} />
               ))}
             </datalist>

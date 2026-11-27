@@ -1,7 +1,9 @@
 import type { ExtensionLookupGroup } from "@use-stall/types";
-import { fetch_currency_rates_service } from "./services/currency-rates.service";
-import { USD_RATES_ENDPOINT } from "./constants/default";
-import { useRatesStore } from "./store/rates-store";
+import {
+  current_base,
+  get_rates,
+  other_currency,
+} from "./services/currency-rates.service";
 import { normalize_currency_code } from "./utils";
 
 const extension_base_path = "/extensions/currencies";
@@ -11,32 +13,20 @@ const build_converter_path = (base_currency: string, to_currency?: string): stri
   const target_currency =
     typeof to_currency === "string" && to_currency.trim().length > 0
       ? normalize_currency_code(to_currency)
-      : "USD";
+      : other_currency(normalized_base);
 
   return `${extension_base_path}/converter?amount=1&from=${normalized_base}&to=${target_currency}`;
-};
-
-const build_news_path = (currency?: string): string => {
-  const target_currency =
-    typeof currency === "string" && currency.trim().length > 0
-      ? normalize_currency_code(currency)
-      : normalize_currency_code(useRatesStore.getState().base_currency);
-
-  return `${extension_base_path}/news?currency=${target_currency}`;
 };
 
 export const LOOK_UP: ExtensionLookupGroup[] = [
   {
     id: "usd-rates",
     title: "Currencies",
-    description: "Live exchange rates for all currencies against selected base",
+    description: "Organisation exchange rates against the selected base",
     data_origin: "remote",
-    source: USD_RATES_ENDPOINT,
+    source: "rates",
     fetch: async ({ search_query }) => {
-      const base_currency = useRatesStore.getState().base_currency;
-      const rates = await fetch_currency_rates_service(
-        normalize_currency_code(base_currency),
-      );
+      const rates = get_rates(current_base());
       const query = (search_query ?? "").trim().toLowerCase();
 
       if (!query) return rates;
@@ -85,19 +75,7 @@ export const LOOK_UP: ExtensionLookupGroup[] = [
         run: ({ item, helpers }) => {
           const to_currency =
             typeof item?.currency === "string" ? item.currency : undefined;
-          const base_currency = useRatesStore.getState().base_currency;
-          helpers.navigate(build_converter_path(base_currency, to_currency));
-        },
-      },
-      {
-        id: "news-for-currency",
-        label: "Currency News",
-        close_on_complete: true,
-        reopen_on_return: true,
-        run: ({ item, helpers }) => {
-          const currency =
-            typeof item?.currency === "string" ? item.currency : undefined;
-          helpers.navigate(build_news_path(currency));
+          helpers.navigate(build_converter_path(current_base(), to_currency));
         },
       },
       {
@@ -107,9 +85,8 @@ export const LOOK_UP: ExtensionLookupGroup[] = [
         reopen_on_return: true,
         always_show: true,
         run: ({ helpers }) => {
-          const base_currency = useRatesStore.getState().base_currency;
-          const normalized_base = normalize_currency_code(base_currency);
-          const fallback_to = normalized_base === "USD" ? "EUR" : "USD";
+          const normalized_base = normalize_currency_code(current_base());
+          const fallback_to = other_currency(normalized_base);
           helpers.navigate(
             `${extension_base_path}/converter?amount=100&from=${normalized_base}&to=${fallback_to}`,
           );
