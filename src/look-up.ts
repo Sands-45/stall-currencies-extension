@@ -22,7 +22,6 @@ export const LOOK_UP: ExtensionLookupGroup[] = [
   {
     id: "usd-rates",
     title: "Currencies",
-    description: "Organisation exchange rates against the selected base",
     data_origin: "remote",
     source: "rates",
     fetch: async ({ search_query }) => {

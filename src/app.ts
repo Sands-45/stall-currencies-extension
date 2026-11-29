@@ -6,19 +6,16 @@ const app: StallExtension = {
     {
       index: false,
       id: "converter",
-      title: "Currency Converter",
-      description: "Convert one currency into another using organisation exchange rates",
       ui: "currency_converter",
     },
     {
       index: false,
       id: "settings",
-      title: "Settings",
-      description: "Configure the base currency",
       ui: "currency_settings",
     },
   ],
   lookup: LOOK_UP,
+  handlers: {},
 };
 
 export default app;

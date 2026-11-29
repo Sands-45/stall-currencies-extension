@@ -1,5 +1,4 @@
 {
-  "$schema": "https://extensions.stallpos.com/schema/v2/schema.json",
   "id": "currencies",
   "name": "Currencies",
   "description": "Organisation currency rates and conversion tools for Stall Flex",
@@ -10,16 +9,14 @@
     "converter"
   ],
   "icon": "/assets/icon.png",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "authors": [
     "Stall"
   ],
-  "repo": "https://github.com/Sands-45/stall-currency-converter",
-  "homepage": "https://github.com/Sands-45/stall-currency-converter",
   "entrypoint": {
     "id": "usd-rates",
     "type": "lookup"
   },
   "scopes": [],
-  "offline_ready": true
+  "widgets": []
 }
