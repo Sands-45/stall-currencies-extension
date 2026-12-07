@@ -1,9 +1,11 @@
-import { session } from "@use-stall/host";
+import { host } from "@use-stall/extensions/host";
 import { FLAG_COUNTRT_BY_CORRENCY } from "@/constants/default";
 import flags from "@/assets/flags.json";
 import { useRatesStore } from "@/store/rates-store";
 import type { CurrencyRateItem } from "@/types/index";
 import { normalize_currency_code } from "@/utils";
+
+const { session } = host;
 
 const get_currency_name = (currency: string): string => {
   try {
